@@ -84,6 +84,14 @@
     <div id="main-state" class="state empty">Отметок сегодня нет</div>
     <button id="mark-second" class="btn" type="button" hidden>Пришёл</button>
     <div id="main-msg" class="msg" hidden></div>
+    <button id="main-fix" class="btn" type="button" hidden>Подать заявку</button>
+    <div id="banner" class="msg warn" hidden>
+      <b id="banner-text"></b>
+      <div class="two">
+        <button id="banner-quick" class="btn small" type="button"></button>
+        <button id="banner-other" class="btn small" type="button">Другое время</button>
+      </div>
+    </div>
     <div id="main-summary" hidden>
       <div class="kv"><span>Приход</span><span id="sum-in"></span></div>
       <div class="kv"><span>Уход</span><span id="sum-out"></span></div>
@@ -92,9 +100,72 @@
     </div>
     <div id="main-admin" class="sub" hidden></div>
     <div id="main-clock" class="clock"></div>
-    <a class="btn bottom" href="proto.html">Проверка геолокации — прототип этапа 0</a>
-    <button id="logout-btn" class="btn" type="button">Выйти</button>
   </section>
+
+  <!-- Экран 4. Исправление отметки -->
+  <section id="screen-fix" class="screen" hidden>
+    <div class="top"><b>Исправление отметки</b><button id="fix-cancel" class="link" type="button">Отмена</button></div>
+    <form id="fix-form" class="screen" novalidate>
+      <div>
+        <label for="fix-date">Дата</label>
+        <input id="fix-date" class="field" type="date">
+      </div>
+      <div>
+        <label for="fix-type">Что исправить</label>
+        <select id="fix-type" class="field">
+          <option value="in">Приход</option>
+          <option value="out">Уход</option>
+        </select>
+      </div>
+      <div>
+        <label for="fix-time">Время</label>
+        <input id="fix-time" class="field" type="time">
+      </div>
+      <div>
+        <label for="fix-reason">Причина</label>
+        <textarea id="fix-reason" class="field area" maxlength="500" rows="3"></textarea>
+      </div>
+      <div id="fix-msg" class="msg err" hidden></div>
+      <button id="fix-btn" class="btn primary" type="submit">Подать заявку</button>
+    </form>
+  </section>
+
+  <!-- Экран 5. Мои отметки -->
+  <section id="screen-month" class="screen" hidden>
+    <div class="top">
+      <button id="month-prev" class="btn small nav" type="button" aria-label="Предыдущий месяц">‹</button>
+      <b id="month-title"></b>
+      <button id="month-next" class="btn small nav" type="button" aria-label="Следующий месяц">›</button>
+    </div>
+    <div class="kpi">
+      <div><b id="kpi-work"></b>отработано</div>
+      <div><b id="kpi-late"></b><span id="kpi-late-label"></span></div>
+      <div><b id="kpi-open"></b><span id="kpi-open-label"></span></div>
+    </div>
+    <div id="month-msg" class="msg" hidden></div>
+    <div id="month-days"></div>
+    <div id="month-empty" class="sub" hidden>За этот месяц отметок нет</div>
+    <div id="month-requests" class="screen"></div>
+    <button id="month-fix" class="btn" type="button">Подать заявку</button>
+  </section>
+
+  <!-- Экран 6. О данных -->
+  <section id="screen-about" class="screen" hidden>
+    <div class="top"><b>О данных</b><span></span></div>
+    <div class="txt">Приложение получает местоположение, только пока открыт экран отметки. Когда приложение свёрнуто или закрыто, оно его не получает.</div>
+    <div class="txt">Сервер сохраняет время отметки, расстояние до офиса и точность. Координаты не сохраняются.</div>
+    <div class="txt">Ваши отметки видят администратор и директор.</div>
+    <div class="item"><div class="h">Администратор</div><div id="about-admin" class="d"></div></div>
+    <div id="about-msg" class="msg err" hidden></div>
+    <button id="logout-btn" class="btn" type="button">Выйти</button>
+    <a class="btn bottom" href="proto.html">Проверка геолокации — прототип этапа 0</a>
+  </section>
+
+  <nav id="tabs" class="tabs" hidden>
+    <button type="button" data-screen="screen-main"><i>◉</i>Отметка</button>
+    <button type="button" data-screen="screen-month"><i>☰</i>Мои отметки</button>
+    <button type="button" data-screen="screen-about"><i>ⓘ</i>О данных</button>
+  </nav>
 
 </main>
 <script src="config.js"></script>

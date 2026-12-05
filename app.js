@@ -1,4 +1,5 @@
 // Приложение «Табель офиса». Этап 2: вход, смена пароля, выход. Этап 3: отметка.
+// Этап 4: баннер незакрытого дня, заявка на исправление, «Мои отметки», «О данных».
 (function () {
   'use strict';
 
@@ -23,10 +24,17 @@
 
   function $(id) { return document.getElementById(id); }
 
-  var screens = ['screen-start', 'screen-login', 'screen-password', 'screen-main'];
+  var screens = ['screen-start', 'screen-login', 'screen-password', 'screen-main', 'screen-fix', 'screen-month',
+    'screen-about'];
+  var TABBED = { 'screen-main': true, 'screen-month': true, 'screen-about': true };
 
   function showScreen(id) {
     for (var i = 0; i < screens.length; i++) $(screens[i]).hidden = screens[i] !== id;
+    $('tabs').hidden = !TABBED[id];
+    var tabs = $('tabs').querySelectorAll('button');
+    for (var j = 0; j < tabs.length; j++) tabs[j].className = tabs[j].getAttribute('data-screen') === id ? 'on' : '';
+    syncWarm(); // место определяется заранее только на экране отметки
+    window.scrollTo(0, 0);
   }
 
   // Одновременно показывается одно сообщение.
@@ -207,6 +215,7 @@
   var busy = false;      // идёт отметка
   var refusal = null;    // { type, mode: 'retry' | 'howto' } — на месте кнопки «Повторить» или «Как разрешить»
   var lastDay = null;    // итог дня, закрытого последней отметкой
+  var fixOffer = null;   // { type, time } — после отказа показана кнопка «Подать заявку»
   var stateAt = 0;       // когда состояние получено с сервера
 
   function phoneDate() {
@@ -215,6 +224,19 @@
   }
 
   function hm(dt) { return String(dt).slice(11, 16); }
+  function nowHm() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  // 1 день, 2 дня, 5 дней
+  function plural(n, one, few, many) {
+    var a = n % 100;
+    var b = n % 10;
+    if (a >= 11 && a <= 14) return many;
+    if (b === 1) return one;
+    if (b >= 2 && b <= 4) return few;
+    return many;
+  }
   function dm(dt) { return String(dt).slice(8, 10) + '.' + String(dt).slice(5, 7); }
 
   // 470 → «7 ч 50 мин», 6 → «6 мин»
@@ -306,8 +328,282 @@
       admin.hidden = true;
     }
     $('main-clock').hidden = closed;
+    $('main-fix').hidden = !fixOffer;
+    renderBanner();
     renderClock();
     syncWarm();
+  }
+
+  // ---------- Баннер незакрытого дня: US-09 ----------
+
+  function openDays() { return (state && state.open_days) || []; }
+
+  function renderBanner() {
+    var days = openDays();
+    $('banner').hidden = !days.length;
+    if (!days.length) return;
+    var dates = [];
+    for (var i = 0; i < days.length; i++) dates.push(dm(days[i].work_date));
+    $('banner-text').textContent = days.length === 1 ? 'Нет ухода за ' + dates[0] :
+      'Нет ухода за ' + days.length + ' ' + plural(days.length, 'день', 'дня', 'дней') + ': ' + dates.join(', ');
+    // Кнопки относятся к самому раннему дню. В выходной конца графика нет — остаётся «Другое время».
+    $('banner-quick').hidden = !days[0].end;
+    $('banner-quick').textContent = 'Ушёл в ' + days[0].end;
+  }
+
+  function fixDoneText(res) {
+    return res.status === 'auto_approved' ? 'Уход за ' + dm(res.work_date) + ' записан' :
+      'Заявка подана, решение — у администратора';
+  }
+
+  // Заявка на уход подана — день из баннера убирается сразу, сервер подтвердит следом.
+  function dropOpenDay(res) {
+    if (!state || !state.open_days || res.mark_type !== 'out') return;
+    state.open_days = state.open_days.filter(function (d) { return d.work_date !== res.work_date; });
+    saveState();
+  }
+
+  var bannerBusy = false;
+  async function onBannerQuick() {
+    var d = openDays()[0];
+    if (!d || !d.end || bannerBusy) return;
+    bannerBusy = true;
+    $('banner-quick').disabled = $('banner-other').disabled = true;
+    hideMsg($('main-msg'));
+    var res = await call('create_fix_request', {
+      work_date: d.work_date, mark_type: 'out', mark_time: d.end, reason: 'Забыл отметить уход'
+    });
+    bannerBusy = false;
+    $('banner-quick').disabled = $('banner-other').disabled = false;
+    if (!res) { showMsg($('main-msg'), 'err', networkText()); return; }
+    if (!res.ok) {
+      if (res.code === 'session') { dropSession('info', TEXT.relogin); return; }
+      if (res.code === 'must_change') { openPassword(); return; }
+      showMsg($('main-msg'), 'err', res.message || TEXT.noAnswer);
+      refresh();
+      return;
+    }
+    dropOpenDay(res);
+    showMsg($('main-msg'), 'ok', fixDoneText(res));
+    render();
+    refresh();
+  }
+
+  function onBannerOther() {
+    var d = openDays()[0];
+    if (!d) return;
+    openFix({ date: d.work_date, type: 'out', time: d.end, reason: 'Забыл отметить уход' }, 'screen-main');
+  }
+
+  // ---------- Исправление отметки: US-10 ----------
+
+  var fixBack = 'screen-main';
+
+  function openFix(pre, back) {
+    fixBack = back;
+    $('fix-date').max = phoneDate();
+    $('fix-date').value = pre.date || '';
+    $('fix-type').value = pre.type || 'in';
+    $('fix-time').value = pre.time || '';
+    $('fix-reason').value = pre.reason || '';
+    hideMsg($('fix-msg'));
+    $('fix-btn').disabled = false;
+    showScreen('screen-fix');
+  }
+
+  function closeFix(kind, text) {
+    showScreen(fixBack);
+    if (fixBack === 'screen-month') {
+      if (text) showMsg($('month-msg'), kind, text);
+      loadMonth();
+    } else {
+      if (text) showMsg($('main-msg'), kind, text);
+      render();
+      if (text) refresh();
+    }
+  }
+
+  async function onFix(e) {
+    e.preventDefault();
+    var btn = $('fix-btn');
+    if (btn.disabled) return;
+    var date = $('fix-date').value;
+    var time = $('fix-time').value;
+    var reason = $('fix-reason').value.trim();
+    if (!date) { $('fix-date').focus(); return; }
+    if (!time) { $('fix-time').focus(); return; }
+    if (!reason) { showMsg($('fix-msg'), 'err', 'Укажите причину'); return; }
+    btn.disabled = true;
+    hideMsg($('fix-msg'));
+    var res = await call('create_fix_request', {
+      work_date: date, mark_type: $('fix-type').value, mark_time: time.slice(0, 5), reason: reason
+    });
+    btn.disabled = false;
+    if (!res) { showMsg($('fix-msg'), 'err', networkText()); return; }
+    if (!res.ok) {
+      if (res.code === 'session') { dropSession('info', TEXT.relogin); return; }
+      if (res.code === 'must_change') { openPassword(); return; }
+      showMsg($('fix-msg'), 'err', res.message || TEXT.noAnswer);
+      return;
+    }
+    dropOpenDay(res);
+    refusal = null;
+    fixOffer = null;
+    closeFix('ok', fixDoneText(res));
+  }
+
+  // ---------- Мои отметки: US-11 ----------
+
+  var MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь',
+    'Ноябрь', 'Декабрь'];
+  var WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  var STATUS = {
+    pending: ['На рассмотрении', 'p'], approved: ['Утверждена', 'a'], auto_approved: ['Утверждена автоматически', 'a'],
+    rejected: ['Отклонена', 'r'], withdrawn: ['Отозвана', 'w']
+  };
+  var monthShown = '';
+  var monthBusy = false;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function weekday(date) {
+    return new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))).getUTCDay();
+  }
+
+  function monthShift(month, delta) {
+    var n = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + delta;
+    return Math.floor(n / 12) + '-' + ('0' + (n % 12 + 1)).slice(-2);
+  }
+
+  function renderMonthNav() {
+    $('month-title').textContent = MONTHS[Number(monthShown.slice(5, 7)) - 1] + ' ' + monthShown.slice(0, 4);
+    $('month-prev').disabled = monthBusy;
+    $('month-next').disabled = monthBusy || monthShown >= phoneDate().slice(0, 7);
+  }
+
+  function dayRow(d) {
+    var row = el('div', 'day');
+    var line = el('div', 'l');
+    line.appendChild(el('span', '', dm(d.work_date) + ' ' + WEEKDAYS[weekday(d.work_date)]));
+    line.appendChild(el('span', '', d.time_in ? hm(d.time_in) + '–' + (d.time_out ? hm(d.time_out) : '…') : '—'));
+    line.appendChild(el('span', '', d.status === 'open' ? '—' : duration(d.tabel_min)));
+    row.appendChild(line);
+    // Пометки — текстом, не только цветом.
+    if (d.late_min > 0) row.appendChild(el('div', 'n', '⚠ опоздание ' + duration(d.late_min)));
+    if (d.early_min > 0) row.appendChild(el('div', 'n', '⚠ ранний уход ' + duration(d.early_min)));
+    if (d.over_min > 0) row.appendChild(el('div', 'n m', '+' + duration(d.over_min) + ' сверх графика'));
+    if (d.status === 'open') row.appendChild(el('div', 'n', '⚠ не закрыт'));
+    if (d.status === 'no_marks') row.appendChild(el('div', 'n', '⚠ нет отметок'));
+    if (d.absence_reason && REASONS[d.absence_reason]) row.appendChild(el('div', 'n m', REASONS[d.absence_reason]));
+    return row;
+  }
+
+  function requestItem(r) {
+    var item = el('div', 'item');
+    item.appendChild(el('div', 'h', 'Исправление: ' + dm(r.work_date) + ', ' +
+      (r.mark_type === 'in' ? 'приход' : 'уход') + ' ' + r.mark_time));
+    item.appendChild(el('div', 'd', '«' + r.reason + '»'));
+    var foot = el('div', 'f');
+    var st = STATUS[r.status] || [r.status, 'w'];
+    foot.appendChild(el('span', 'tag ' + st[1], st[0]));
+    if (r.status === 'pending') {
+      var back = el('button', 'link', 'Отозвать');
+      back.type = 'button';
+      back.addEventListener('click', function () { onWithdraw(r.id, back); });
+      foot.appendChild(back);
+    }
+    item.appendChild(foot);
+    if (r.decision_comment) item.appendChild(el('div', 'd', r.decision_comment));
+    return item;
+  }
+
+  function renderMonth(data) {
+    renderMonthNav();
+    var daysEl = $('month-days');
+    var reqEl = $('month-requests');
+    daysEl.textContent = '';
+    reqEl.textContent = '';
+    $('month-empty').hidden = true;
+    var lates = data ? data.totals.late_count : 0;
+    var opens = data ? data.totals.open_count : 0;
+    $('kpi-work').textContent = data ? duration(data.totals.tabel_min) : '—';
+    $('kpi-late').textContent = data ? lates : '—';
+    $('kpi-late-label').textContent = plural(lates, 'опоздание', 'опоздания', 'опозданий');
+    $('kpi-open').textContent = data ? opens : '—';
+    $('kpi-open-label').textContent = opens === 1 ? 'не закрыт' : 'не закрыто';
+    if (!data) return;
+    var shown = 0;
+    for (var i = 0; i < data.days.length; i++) {
+      if (data.days[i].status === 'dayoff') continue; // выходной без отметок в список не идёт
+      daysEl.appendChild(dayRow(data.days[i]));
+      shown++;
+    }
+    for (var j = 0; j < data.requests.length; j++) reqEl.appendChild(requestItem(data.requests[j]));
+    $('month-empty').hidden = shown > 0 || data.requests.length > 0;
+  }
+
+  async function loadMonth() {
+    monthBusy = true;
+    renderMonthNav();
+    var res = await call('get_my_month', { month: monthShown });
+    monthBusy = false;
+    if ($('screen-month').hidden) return;
+    if (!res) { renderMonth(null); showMsg($('month-msg'), 'err', networkText()); return; }
+    if (!res.ok) {
+      if (res.code === 'session') { dropSession('info', TEXT.relogin); return; }
+      if (res.code === 'must_change') { openPassword(); return; }
+      renderMonth(null);
+      showMsg($('month-msg'), 'err', TEXT.noAnswer);
+      return;
+    }
+    renderMonth(res);
+  }
+
+  function openMonth() {
+    monthShown = phoneDate().slice(0, 7);
+    hideMsg($('month-msg'));
+    showScreen('screen-month');
+    renderMonth(null);
+    loadMonth();
+  }
+
+  function onMonthNav(delta) {
+    if (monthBusy) return;
+    monthShown = monthShift(monthShown, delta);
+    hideMsg($('month-msg'));
+    renderMonth(null);
+    loadMonth();
+  }
+
+  async function onWithdraw(id, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    hideMsg($('month-msg'));
+    var res = await call('withdraw_request', { id: id });
+    if (!res) { btn.disabled = false; showMsg($('month-msg'), 'err', networkText()); return; }
+    if (!res.ok && res.code === 'session') { dropSession('info', TEXT.relogin); return; }
+    loadMonth(); // список покажет, что стало с заявкой
+  }
+
+  // ---------- О данных: US-12 ----------
+
+  function openAbout() {
+    hideMsg($('about-msg'));
+    $('about-admin').textContent = (state && state.admin_contact) || localStorage.getItem(KEY_ADMIN) || '';
+    showScreen('screen-about');
+  }
+
+  function onTab(id) {
+    if (id === 'screen-month') { openMonth(); return; }
+    if (id === 'screen-about') { openAbout(); return; }
+    showScreen('screen-main');
+    render();
+    if (!busy && Date.now() - stateAt > 60000) refresh();
   }
 
   // ---------- Геолокация: US-05 ----------
@@ -382,8 +678,10 @@
       '«При использовании». После этого вернитесь в приложение и нажмите «Повторить»'
   };
 
-  function refuse(type, mode, text) {
+  // offer — показать «Подать заявку»: дата, тип отметки и текущее время подставятся в форму.
+  function refuse(type, mode, text, offer) {
     refusal = { type: type, mode: mode };
+    fixOffer = offer ? { type: type, time: nowHm() } : null;
     showMsg($('main-msg'), 'err', text);
     render();
   }
@@ -402,8 +700,10 @@
     if (busy) return;
     busy = true;
     refusal = null;
+    fixOffer = null;
     lastDay = null;
     hideMsg($('main-msg'));
+    $('main-fix').hidden = true;
     var btn = $('mark-btn');
     btn.disabled = true;
     btn.className = 'big';
@@ -417,7 +717,7 @@
       pos = await getPosition();
     } catch (err) {
       busy = false;
-      refuse(type, 'howto', MARK_TEXT.denied);
+      refuse(type, 'howto', MARK_TEXT.denied, true);
       return;
     }
 
@@ -442,9 +742,10 @@
     }
     if (res.code === 'session') { dropSession('info', TEXT.relogin); return; }
     if (res.code === 'must_change') { openPassword(); return; }
-    if (res.code === 'out_of_zone') { refuse(type, 'retry', MARK_TEXT.out_of_zone); return; }
-    if (res.code === 'accuracy' || res.code === 'no_coords') { refuse(type, 'retry', MARK_TEXT.accuracy); return; }
+    if (res.code === 'out_of_zone') { refuse(type, 'retry', MARK_TEXT.out_of_zone, true); return; }
+    if (res.code === 'accuracy' || res.code === 'no_coords') { refuse(type, 'retry', MARK_TEXT.accuracy, true); return; }
     if (res.code === 'no_in') {
+      fixOffer = { type: 'in', time: '' }; // не хватает прихода — заявка на него, время вводит сотрудник
       showMsg($('main-msg'), 'err', MARK_TEXT.no_in);
       render();
       refresh();
@@ -470,6 +771,8 @@
     localStorage.removeItem(KEY_NAME);
     localStorage.removeItem(KEY_STATE);
     state = null;
+    refusal = null;
+    fixOffer = null;
     stopWarm();
     warmWanted = false;
     openLogin(kind, text);
@@ -482,7 +785,7 @@
     var res = await call('logout');
     btn.disabled = false;
     // Сессия отзывается на сервере. Без ответа сервера выход не считается выполненным.
-    if (!res) { showMsg($('main-msg'), 'err', networkText()); return; }
+    if (!res) { showMsg($('about-msg'), 'err', networkText()); return; }
     dropSession('', '');
   }
 
@@ -520,6 +823,7 @@
     if (known) {
       state = loadState(); // сегодняшнее сохранённое состояние; нового дня ещё нет — кнопка «Пришёл»
       refusal = null;
+      fixOffer = null;
       lastDay = null;
       hideMsg($('main-msg'));
       showScreen('screen-main');
@@ -550,7 +854,9 @@
     if ($('screen-main').hidden) return;
     if (document.visibilityState !== 'visible') { syncWarm(); return; }
     if (busy) return;
-    if (state && state.date !== phoneDate()) { state = null; refusal = null; lastDay = null; hideMsg($('main-msg')); }
+    if (state && state.date !== phoneDate()) {
+      state = null; refusal = null; fixOffer = null; lastDay = null; hideMsg($('main-msg'));
+    }
     render();
     if (!state || Date.now() - stateAt > 60000) {
       refresh().then(function (res) {
@@ -592,6 +898,20 @@
   $('mark-btn').addEventListener('click', onMainButton);
   $('mark-second').addEventListener('click', function () { onMark('in'); });
   $('start-retry').addEventListener('click', start);
+  $('main-fix').addEventListener('click', function () {
+    if (fixOffer) openFix({ date: (state && state.date) || phoneDate(), type: fixOffer.type, time: fixOffer.time }, 'screen-main');
+  });
+  $('banner-quick').addEventListener('click', onBannerQuick);
+  $('banner-other').addEventListener('click', onBannerOther);
+  $('fix-form').addEventListener('submit', onFix);
+  $('fix-cancel').addEventListener('click', function () { closeFix('', ''); });
+  $('month-prev').addEventListener('click', function () { onMonthNav(-1); });
+  $('month-next').addEventListener('click', function () { onMonthNav(1); });
+  $('month-fix').addEventListener('click', function () { openFix({ date: phoneDate(), type: 'in' }, 'screen-month'); });
+  var tabButtons = $('tabs').querySelectorAll('button');
+  for (var t = 0; t < tabButtons.length; t++) {
+    tabButtons[t].addEventListener('click', function () { onTab(this.getAttribute('data-screen')); });
+  }
 
   if (!URL) {
     showScreen('screen-start');
