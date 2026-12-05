@@ -10,24 +10,79 @@
 <meta name="theme-color" content="#1c2026">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="styles.css">
-<title>Табель офиса — прототип</title>
+<title>Табель офиса</title>
 </head>
 <body>
 <main class="phone">
-  <div class="title">Табель офиса</div>
-  <div class="sub">Прототип этапа 0. Правил учёта нет.</div>
 
-  <div>
-    <label for="who">Имя для проверки</label>
-    <input id="who" class="field" type="text" autocomplete="off" maxlength="40">
-  </div>
+  <!-- Запуск: проверка сохранённого входа -->
+  <section id="screen-start" class="screen">
+    <div class="center head">
+      <div class="title">Табель офиса</div>
+    </div>
+    <div id="start-msg" class="msg err" hidden></div>
+    <button id="start-retry" class="btn" type="button" hidden>Повторить</button>
+  </section>
 
-  <button id="mark" class="big go" type="button">Пришёл</button>
-  <div id="msg" class="msg" hidden></div>
-  <div id="info" class="sub"></div>
-  <div class="clock">Время отметки фиксирует сервер</div>
+  <!-- Экран 1. Вход -->
+  <section id="screen-login" class="screen" hidden>
+    <div class="center head">
+      <div class="title">Табель офиса</div>
+      <div class="sub">Вход для сотрудников</div>
+    </div>
+    <form id="login-form" class="screen" novalidate>
+      <div>
+        <label for="phone">Номер телефона</label>
+        <input id="phone" class="field" type="tel" inputmode="tel" autocomplete="username" maxlength="20">
+      </div>
+      <div>
+        <label for="password">Пароль</label>
+        <div class="field-wrap">
+          <input id="password" class="field" type="password" autocomplete="current-password" maxlength="200">
+          <button id="password-show" class="aux" type="button">Показать</button>
+        </div>
+      </div>
+      <div id="login-msg" class="msg" hidden></div>
+      <button id="login-btn" class="btn primary" type="submit">Войти</button>
+    </form>
+    <div id="admin-contact" class="sub" hidden></div>
+    <button id="install-btn" class="btn" type="button" hidden>Установить приложение</button>
+    <div id="install-hint" class="msg info bottom" hidden></div>
+  </section>
+
+  <!-- Экран 2. Смена пароля -->
+  <section id="screen-password" class="screen" hidden>
+    <div class="title head">Задайте свой пароль</div>
+    <div class="sub">Временный пароль после этого перестанет действовать.</div>
+    <form id="password-form" class="screen" novalidate>
+      <div>
+        <label for="new-password">Новый пароль</label>
+        <div class="field-wrap">
+          <input id="new-password" class="field" type="password" autocomplete="new-password" maxlength="200">
+          <button id="new-password-show" class="aux" type="button">Показать</button>
+        </div>
+      </div>
+      <div>
+        <label for="new-password-repeat">Новый пароль ещё раз</label>
+        <input id="new-password-repeat" class="field" type="password" autocomplete="new-password" maxlength="200">
+      </div>
+      <div class="sub">От 8 символов, не только цифры, не номер телефона.</div>
+      <div id="password-msg" class="msg err" hidden></div>
+      <button id="password-btn" class="btn primary" type="submit">Сохранить</button>
+    </form>
+  </section>
+
+  <!-- Главный экран. На этапе 2 — заглушка: отметка появится на этапе 3. -->
+  <section id="screen-main" class="screen" hidden>
+    <div class="top"><b id="main-name"></b><span id="main-date"></span></div>
+    <div class="sub">Вход выполнен. Отметка прихода и ухода появится на следующем этапе.</div>
+    <a class="btn" href="proto.html">Проверка геолокации — прототип этапа 0</a>
+    <div id="main-msg" class="msg err" hidden></div>
+    <button id="logout-btn" class="btn bottom" type="button">Выйти</button>
+  </section>
+
 </main>
 <script src="config.js"></script>
 <script src="app.js"></script>
