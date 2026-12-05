@@ -12,6 +12,7 @@
   var KEY_ADMIN = 'tabel_admin_contact';
   var KEY_NAME = 'tabel_name';
   var KEY_STATE = 'tabel_state';
+  var KEY_MONTH = 'tabel_month';
 
   var TEXT = {
     relogin: 'Войдите снова',
@@ -462,7 +463,12 @@
     rejected: ['Отклонена', 'r'], withdrawn: ['Отозвана', 'w']
   };
   var monthShown = '';
-  var monthBusy = false;
+  // Полученные месяцы: экран показывает их сразу, свежие данные с сервера подставляются следом.
+  var monthCache = {};
+  try {
+    var savedMonth = JSON.parse(localStorage.getItem(KEY_MONTH) || 'null');
+    if (savedMonth && savedMonth.month) monthCache[savedMonth.month] = savedMonth;
+  } catch (err) { /* сохранённого месяца нет */ }
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -482,8 +488,7 @@
 
   function renderMonthNav() {
     $('month-title').textContent = MONTHS[Number(monthShown.slice(5, 7)) - 1] + ' ' + monthShown.slice(0, 4);
-    $('month-prev').disabled = monthBusy;
-    $('month-next').disabled = monthBusy || monthShown >= phoneDate().slice(0, 7);
+    $('month-next').disabled = monthShown >= phoneDate().slice(0, 7);
   }
 
   function dayRow(d) {
@@ -547,17 +552,29 @@
     $('month-empty').hidden = shown > 0 || data.requests.length > 0;
   }
 
+  // Месяц с сервера — в память; текущий месяц ещё и сохраняется на телефоне.
+  async function fetchMonth(month) {
+    var res = await call('get_my_month', { month: month });
+    if (res && res.ok && localStorage.getItem(KEY_TOKEN)) {
+      monthCache[res.month] = res;
+      if (res.month === phoneDate().slice(0, 7)) localStorage.setItem(KEY_MONTH, JSON.stringify(res));
+    }
+    return res;
+  }
+
   async function loadMonth() {
-    monthBusy = true;
-    renderMonthNav();
-    var res = await call('get_my_month', { month: monthShown });
-    monthBusy = false;
-    if ($('screen-month').hidden) return;
-    if (!res) { renderMonth(null); showMsg($('month-msg'), 'err', networkText()); return; }
+    var month = monthShown;
+    var res = await fetchMonth(month);
+    if ($('screen-month').hidden || month !== monthShown) return; // экран или месяц уже другой
+    if (!res) {
+      if (!monthCache[month]) renderMonth(null);
+      showMsg($('month-msg'), 'err', networkText());
+      return;
+    }
     if (!res.ok) {
       if (res.code === 'session') { dropSession('info', TEXT.relogin); return; }
       if (res.code === 'must_change') { openPassword(); return; }
-      renderMonth(null);
+      if (!monthCache[month]) renderMonth(null);
       showMsg($('month-msg'), 'err', TEXT.noAnswer);
       return;
     }
@@ -568,15 +585,14 @@
     monthShown = phoneDate().slice(0, 7);
     hideMsg($('month-msg'));
     showScreen('screen-month');
-    renderMonth(null);
+    renderMonth(monthCache[monthShown] || null);
     loadMonth();
   }
 
   function onMonthNav(delta) {
-    if (monthBusy) return;
     monthShown = monthShift(monthShown, delta);
     hideMsg($('month-msg'));
-    renderMonth(null);
+    renderMonth(monthCache[monthShown] || null);
     loadMonth();
   }
 
@@ -603,7 +619,13 @@
     if (id === 'screen-about') { openAbout(); return; }
     showScreen('screen-main');
     render();
-    if (!busy && Date.now() - stateAt > 60000) refresh();
+    if (!busy) refreshMain(); // баннер и отметки сверяются с сервером при каждом открытии вкладки
+  }
+
+  function refreshMain() {
+    refresh().then(function (res) {
+      if (res && !res.ok && res.code === 'session') dropSession('info', TEXT.relogin);
+    });
   }
 
   // ---------- Геолокация: US-05 ----------
@@ -770,6 +792,8 @@
     localStorage.removeItem(KEY_TOKEN);
     localStorage.removeItem(KEY_NAME);
     localStorage.removeItem(KEY_STATE);
+    localStorage.removeItem(KEY_MONTH);
+    monthCache = {};
     state = null;
     refusal = null;
     fixOffer = null;
@@ -840,6 +864,7 @@
     }
     if (res.ok) {
       if (!known) { hideMsg($('main-msg')); showScreen('screen-main'); render(); }
+      fetchMonth(phoneDate().slice(0, 7)); // «Мои отметки» готовятся заранее
       return;
     }
     if (res.code === 'must_change') { stopWarm(); warmWanted = false; openPassword(); return; }
@@ -858,11 +883,7 @@
       state = null; refusal = null; fixOffer = null; lastDay = null; hideMsg($('main-msg'));
     }
     render();
-    if (!state || Date.now() - stateAt > 60000) {
-      refresh().then(function (res) {
-        if (res && !res.ok && res.code === 'session') dropSession('info', TEXT.relogin);
-      });
-    }
+    if (!state || Date.now() - stateAt > 15000) refreshMain();
   });
 
   setInterval(function () { if (!$('screen-main').hidden) renderClock(); }, 10000);
