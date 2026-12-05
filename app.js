@@ -9,6 +9,7 @@
   var PAUSE_MS = 1500;
   var KEY_TOKEN = 'tabel_token';
   var KEY_ADMIN = 'tabel_admin_contact';
+  var KEY_NAME = 'tabel_name';
 
   var TEXT = {
     relogin: 'Войдите снова',
@@ -197,6 +198,7 @@
 
   function dropSession(kind, text) {
     localStorage.removeItem(KEY_TOKEN);
+    localStorage.removeItem(KEY_NAME);
     openLogin(kind, text);
   }
 
@@ -215,17 +217,28 @@
   // Запуск приложения: проверка сохранённого входа и продление сессии.
   async function start() {
     if (!localStorage.getItem(KEY_TOKEN)) { openLogin('', ''); return; }
-    showScreen('screen-start');
+    // Главный экран показывается сразу по сохранённому имени; сервер проверяется следом.
+    var savedName = localStorage.getItem(KEY_NAME) || '';
     hideMsg($('start-msg'));
     $('start-retry').hidden = true;
+    if (savedName) {
+      $('main-name').textContent = savedName;
+      $('main-date').textContent = '';
+      hideMsg($('main-msg'));
+      showScreen('screen-main');
+    } else {
+      showScreen('screen-start');
+    }
     var res = await call('get_today');
     if (!res) {
+      if (savedName) { showMsg($('main-msg'), 'err', networkText()); return; }
       showMsg($('start-msg'), 'err', networkText());
       $('start-retry').hidden = false;
       return;
     }
     if (res.ok) {
       if (res.admin_contact) localStorage.setItem(KEY_ADMIN, res.admin_contact);
+      localStorage.setItem(KEY_NAME, shortName(res.full_name));
       $('main-name').textContent = shortName(res.full_name);
       $('main-date').textContent = dateTitle(res.date);
       hideMsg($('main-msg'));
@@ -234,6 +247,7 @@
     }
     if (res.code === 'must_change') { openPassword(); return; }
     if (res.code === 'session') { dropSession('info', TEXT.relogin); return; }
+    showScreen('screen-start');
     showMsg($('start-msg'), 'err', TEXT.noAnswer);
     $('start-retry').hidden = false;
   }
