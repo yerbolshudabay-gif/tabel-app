@@ -527,7 +527,11 @@
     return item;
   }
 
+  var monthDrawn = ''; // что сейчас нарисовано: те же данные заново не рисуются, экран не мигает
   function renderMonth(data) {
+    var key = monthShown + JSON.stringify(data ? [data.days, data.totals, data.requests] : null);
+    if (key === monthDrawn) return;
+    monthDrawn = key;
     renderMonthNav();
     var daysEl = $('month-days');
     var reqEl = $('month-requests');
