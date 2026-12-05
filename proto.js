@@ -53,14 +53,21 @@
   var warm = null;
   var warmAt = 0;
   var watchId = null;
+  var WARM_EVERY_MS = 10000;
+  var warmTimer = null;
+  var warmOpts = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }; // точное, по спутникам
+  function onWarm(p) { warm = p; warmAt = Date.now(); }
   function startWarm() {
     if (!navigator.geolocation || watchId !== null) return;
-    watchId = navigator.geolocation.watchPosition(function (p) {
-      warm = p; warmAt = Date.now();
-    }, function () {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); // точное, по спутникам
+    watchId = navigator.geolocation.watchPosition(onWarm, function () {}, warmOpts);
+    // Неподвижный телефон новых мест через watchPosition не присылает — переспрашиваем сами.
+    warmTimer = setInterval(function () {
+      navigator.geolocation.getCurrentPosition(onWarm, function () {}, warmOpts);
+    }, WARM_EVERY_MS);
   }
   function stopWarm() {
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (warmTimer !== null) { clearInterval(warmTimer); warmTimer = null; }
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') startWarm(); else stopWarm();
