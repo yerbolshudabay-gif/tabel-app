@@ -48,7 +48,30 @@
   // Сначала быстрое определение по сети; точное по спутникам — только если точность хуже порога.
   var ACCURACY_MAX_M = 100;
   var geoMode = '';
+  // Прогрев: место определяется, пока экран открыт. К нажатию оно уже известно.
+  var WARM_MAX_AGE_MS = 30000;
+  var warm = null;
+  var warmAt = 0;
+  var watchId = null;
+  function startWarm() {
+    if (!navigator.geolocation || watchId !== null) return;
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      warm = p; warmAt = Date.now();
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); // точное, по спутникам
+  }
+  function stopWarm() {
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') startWarm(); else stopWarm();
+  });
+  startWarm();
+
   async function getPosition() {
+    if (warm && Date.now() - warmAt <= WARM_MAX_AGE_MS && warm.coords.accuracy <= ACCURACY_MAX_M) {
+      geoMode = 'заранее';
+      return warm;
+    }
     var quick = null;
     try {
       quick = await getPositionOnce(false, 5000);
