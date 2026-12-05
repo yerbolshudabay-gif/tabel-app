@@ -49,9 +49,18 @@ label { font-size: 0.8125rem; color: var(--muted); display: block; margin-bottom
   font-weight: 600; font-family: inherit; width: 100%;
 }
 .big.go { background: var(--go); }
+.big.out { background: var(--accent); }
 .big:disabled { background: #e4e6ea; color: var(--muted); font-size: 1.0625rem; }
 .msg { border-radius: 0.625rem; padding: 0.625rem 0.75rem; font-size: 0.875rem; }
 .msg.ok { background: var(--go-bg); color: var(--go); }
 .msg.err { background: var(--stop-bg); color: var(--stop); }
 .msg.info { background: var(--accent-bg); color: var(--accent); }
 .clock { font-size: 0.875rem; color: var(--muted); text-align: center; }
+.slot { min-height: 5.5rem; display: flex; flex-direction: column; }
+.state {
+  min-height: 3rem; border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.625rem 0.75rem;
+  display: flex; align-items: center; font-size: 0.9375rem;
+}
+.state.empty { border-style: dashed; color: var(--muted); }
+.kv { display: flex; justify-content: space-between; padding: 0.4375rem 0; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
+.kv span:first-child { color: var(--muted); }

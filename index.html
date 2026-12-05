@@ -74,13 +74,26 @@
     </form>
   </section>
 
-  <!-- Главный экран. На этапе 2 — заглушка: отметка появится на этапе 3. -->
+  <!-- Экран 3. Главный: отметка прихода и ухода -->
   <section id="screen-main" class="screen" hidden>
     <div class="top"><b id="main-name"></b><span id="main-date"></span></div>
-    <div class="sub">Вход выполнен. Отметка прихода и ухода появится на следующем этапе.</div>
-    <a class="btn" href="proto.html">Проверка геолокации — прототип этапа 0</a>
-    <div id="main-msg" class="msg err" hidden></div>
-    <button id="logout-btn" class="btn bottom" type="button">Выйти</button>
+    <div id="main-sub" class="sub"></div>
+    <div id="main-slot" class="slot">
+      <button id="mark-btn" class="big go" type="button">Пришёл</button>
+    </div>
+    <div id="main-state" class="state empty">Отметок сегодня нет</div>
+    <button id="mark-second" class="btn" type="button" hidden>Пришёл</button>
+    <div id="main-msg" class="msg" hidden></div>
+    <div id="main-summary" hidden>
+      <div class="kv"><span>Приход</span><span id="sum-in"></span></div>
+      <div class="kv"><span>Уход</span><span id="sum-out"></span></div>
+      <div class="kv"><span>Отработано</span><span id="sum-work"></span></div>
+      <div class="kv"><span>Сверх графика</span><span id="sum-over"></span></div>
+    </div>
+    <div id="main-admin" class="sub" hidden></div>
+    <div id="main-clock" class="clock"></div>
+    <a class="btn bottom" href="proto.html">Проверка геолокации — прототип этапа 0</a>
+    <button id="logout-btn" class="btn" type="button">Выйти</button>
   </section>
 
 </main>
