@@ -33,7 +33,10 @@ label { font-size: 0.8125rem; color: var(--muted); display: block; margin-bottom
 .aux {
   position: absolute; right: 0.125rem; top: 0.125rem; height: 2.75rem; min-width: 2.75rem; padding: 0 0.75rem;
   border: 0; background: transparent; color: var(--accent); font-size: 0.875rem; font-family: inherit;
+  border-radius: 0.5rem; -webkit-tap-highlight-color: transparent;
 }
+.aux:focus { outline: none; }
+.aux:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .btn {
   border: 1px solid var(--field); border-radius: 0.75rem; min-height: 3rem; padding: 0.75rem; width: 100%;
   display: flex; align-items: center; justify-content: center; text-align: center;

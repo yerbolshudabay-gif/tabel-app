@@ -37,12 +37,33 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
-  function getPosition() {
+  function getPositionOnce(high, timeout) {
     return new Promise(function (resolve, reject) {
       if (!navigator.geolocation) { reject({ code: 0 }); return; }
       navigator.geolocation.getCurrentPosition(resolve, reject,
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        { enableHighAccuracy: high, timeout: timeout, maximumAge: 0 });
     });
+  }
+
+  // Сначала быстрое определение по сети; точное по спутникам — только если точность хуже порога.
+  var ACCURACY_MAX_M = 100;
+  var geoMode = '';
+  async function getPosition() {
+    var quick = null;
+    try {
+      quick = await getPositionOnce(false, 5000);
+      if (quick.coords.accuracy <= ACCURACY_MAX_M) { geoMode = 'быстрое'; return quick; }
+    } catch (err) {
+      if (err && err.code === 1) throw err; // доступ запрещён — точное определение не поможет
+    }
+    try {
+      var exact = await getPositionOnce(true, 15000);
+      geoMode = 'точное';
+      return exact;
+    } catch (err2) {
+      if (quick) { geoMode = 'быстрое'; return quick; }
+      throw err2;
+    }
   }
 
   function callOnce(body) {
@@ -133,6 +154,7 @@
     elInfo.textContent = 'Замер: геолокация ' + timing.geo_ms + ' мс, сервер ' + timing.net_ms +
       ' мс, всего ' + timing.total_ms + ' мс, попыток ' + out.attempts +
       (pos ? ', точность ' + Math.round(pos.coords.accuracy) + ' м' : '') +
+      (geoMode ? ', определение ' + geoMode : '') +
       (standalone() ? ', с экрана «Домой»' : ', в браузере');
 
     // Замер уходит на сервер отдельным запросом; на отметку не влияет.

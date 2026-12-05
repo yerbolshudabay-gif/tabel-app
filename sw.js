@@ -1,5 +1,5 @@
 // Сервис-воркер: кеширует только статику приложения. Запросы к серверу не трогает.
-var CACHE = 'tabel-static-v2';
+var CACHE = 'tabel-static-v3';
 var FILES = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.json',
   'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
