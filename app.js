@@ -269,8 +269,7 @@
 
   function renderClock() {
     var d = new Date();
-    $('main-clock').textContent = 'Сейчас ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) +
-      ' · время отметки фиксирует сервер';
+    $('main-clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   }
 
   function showSummary(day) {
@@ -328,7 +327,7 @@
     } else {
       admin.hidden = true;
     }
-    $('main-clock').hidden = closed;
+    $('main-note').hidden = closed;
     $('main-fix').hidden = !fixOffer;
     renderBanner();
     renderClock();
@@ -496,15 +495,22 @@
     var line = el('div', 'l');
     line.appendChild(el('span', '', dm(d.work_date) + ' ' + WEEKDAYS[weekday(d.work_date)]));
     line.appendChild(el('span', '', d.time_in ? hm(d.time_in) + '–' + (d.time_out ? hm(d.time_out) : '…') : '—'));
-    line.appendChild(el('span', '', d.status === 'open' ? '—' : duration(d.tabel_min)));
+    line.appendChild(el('span', '', d.status === 'open' || !(d.tabel_min > 0) ? '—' : duration(d.tabel_min)));
     row.appendChild(line);
-    // Пометки — текстом, не только цветом.
-    if (d.late_min > 0) row.appendChild(el('div', 'n', '⚠ опоздание ' + duration(d.late_min)));
-    if (d.early_min > 0) row.appendChild(el('div', 'n', '⚠ ранний уход ' + duration(d.early_min)));
-    if (d.over_min > 0) row.appendChild(el('div', 'n m', '+' + duration(d.over_min) + ' сверх графика'));
-    if (d.status === 'open') row.appendChild(el('div', 'n', '⚠ не закрыт'));
-    if (d.status === 'no_marks') row.appendChild(el('div', 'n', '⚠ нет отметок'));
-    if (d.absence_reason && REASONS[d.absence_reason]) row.appendChild(el('div', 'n m', REASONS[d.absence_reason]));
+    // Пометки — текстом, не только цветом. Значок — только у незакрытого дня.
+    if (d.late_min > 0) row.appendChild(el('div', 'n', 'опоздание ' + duration(d.late_min)));
+    if (d.early_min > 0) row.appendChild(el('div', 'n', 'ранний уход ' + duration(d.early_min)));
+    if (d.over_min > 0) row.appendChild(el('div', 'n', '+' + duration(d.over_min) + ' сверх графика'));
+    if (d.status === 'open') {
+      row.appendChild(el('div', 'n w', '⚠ не закрыт'));
+      // «Указать уход» открывает ту же форму заявки, что и «Подать заявку».
+      var fix = el('button', 'link', 'Указать уход');
+      fix.type = 'button';
+      fix.addEventListener('click', function () { openFix({ date: d.work_date, type: 'out' }, 'screen-month'); });
+      row.appendChild(fix);
+    }
+    if (d.status === 'no_marks') row.appendChild(el('div', 'n', 'нет отметок'));
+    if (d.absence_reason && REASONS[d.absence_reason]) row.appendChild(el('div', 'n', REASONS[d.absence_reason]));
     return row;
   }
 
@@ -541,10 +547,8 @@
     var lates = data ? data.totals.late_count : 0;
     var opens = data ? data.totals.open_count : 0;
     $('kpi-work').textContent = data ? duration(data.totals.tabel_min) : '—';
-    $('kpi-late').textContent = data ? lates : '—';
-    $('kpi-late-label').textContent = plural(lates, 'опоздание', 'опоздания', 'опозданий');
-    $('kpi-open').textContent = data ? opens : '—';
-    $('kpi-open-label').textContent = opens === 1 ? 'не закрыт' : 'не закрыто';
+    $('kpi-info').textContent = data ? lates + ' ' + plural(lates, 'опоздание', 'опоздания', 'опозданий') + ' · ' +
+      opens + ' ' + (opens === 1 ? 'не закрыт' : 'не закрыто') : '';
     if (!data) return;
     var shown = 0;
     for (var i = 0; i < data.days.length; i++) {

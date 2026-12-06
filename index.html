@@ -19,7 +19,8 @@
 
   <!-- Запуск: проверка сохранённого входа -->
   <section id="screen-start" class="screen">
-    <div class="center head">
+    <div class="head">
+      <div class="brand">West Arlan Group</div>
       <div class="title">Табель офиса</div>
     </div>
     <div id="start-msg" class="msg err" hidden></div>
@@ -28,9 +29,9 @@
 
   <!-- Экран 1. Вход -->
   <section id="screen-login" class="screen" hidden>
-    <div class="center head">
+    <div class="head">
+      <div class="brand">West Arlan Group</div>
       <div class="title">Табель офиса</div>
-      <div class="sub">Вход для сотрудников</div>
     </div>
     <form id="login-form" class="screen" novalidate>
       <div>
@@ -77,29 +78,34 @@
   <!-- Экран 3. Главный: отметка прихода и ухода -->
   <section id="screen-main" class="screen" hidden>
     <div class="top"><b id="main-name"></b><span id="main-date"></span></div>
-    <div id="main-sub" class="sub"></div>
-    <div id="main-slot" class="slot">
-      <button id="mark-btn" class="big go" type="button">Пришёл</button>
-    </div>
-    <div id="main-state" class="state empty">Отметок сегодня нет</div>
-    <button id="mark-second" class="btn" type="button" hidden>Пришёл</button>
-    <div id="main-msg" class="msg" hidden></div>
-    <button id="main-fix" class="btn" type="button" hidden>Подать заявку</button>
-    <div id="banner" class="msg warn" hidden>
-      <b id="banner-text"></b>
-      <div class="two">
-        <button id="banner-quick" class="btn small" type="button"></button>
-        <button id="banner-other" class="btn small" type="button">Другое время</button>
-      </div>
-    </div>
-    <div id="main-summary" hidden>
-      <div class="kv"><span>Приход</span><span id="sum-in"></span></div>
-      <div class="kv"><span>Уход</span><span id="sum-out"></span></div>
-      <div class="kv"><span>Отработано</span><span id="sum-work"></span></div>
-      <div class="kv"><span>Сверх графика</span><span id="sum-over"></span></div>
-    </div>
-    <div id="main-admin" class="sub" hidden></div>
     <div id="main-clock" class="clock"></div>
+    <div id="main-sub" class="sub"></div>
+    <div class="zone">
+      <div id="main-state" class="state empty">Отметок сегодня нет</div>
+      <div id="main-msg" class="msg" hidden></div>
+      <button id="main-fix" class="btn" type="button" hidden>Подать заявку</button>
+      <div id="banner" class="msg warn" hidden>
+        <b id="banner-text"></b>
+        <div class="two">
+          <button id="banner-quick" class="btn small" type="button"></button>
+          <button id="banner-other" class="btn small" type="button">Другое время</button>
+        </div>
+      </div>
+      <div id="main-summary" hidden>
+        <div class="kv"><span>Приход</span><span id="sum-in"></span></div>
+        <div class="kv"><span>Уход</span><span id="sum-out"></span></div>
+        <div class="kv"><span>Отработано</span><span id="sum-work"></span></div>
+        <div class="kv"><span>Сверх графика</span><span id="sum-over"></span></div>
+      </div>
+      <div id="main-admin" class="sub" hidden></div>
+    </div>
+    <div class="dock">
+      <div id="main-slot" class="slot">
+        <button id="mark-btn" class="big go" type="button">Пришёл</button>
+      </div>
+      <button id="mark-second" class="btn" type="button" hidden>Пришёл</button>
+      <div id="main-note" class="note">Время отметки фиксирует сервер</div>
+    </div>
   </section>
 
   <!-- Экран 4. Исправление отметки -->
@@ -137,11 +143,7 @@
       <b id="month-title"></b>
       <button id="month-next" class="btn small nav" type="button" aria-label="Следующий месяц">›</button>
     </div>
-    <div class="kpi">
-      <div><b id="kpi-work"></b>отработано</div>
-      <div><b id="kpi-late"></b><span id="kpi-late-label"></span></div>
-      <div><b id="kpi-open"></b><span id="kpi-open-label"></span></div>
-    </div>
+    <div class="tot"><b id="kpi-work"></b><span id="kpi-info"></span></div>
     <div id="month-msg" class="msg" hidden></div>
     <div id="month-days"></div>
     <div id="month-empty" class="sub" hidden>За этот месяц отметок нет</div>
@@ -151,14 +153,13 @@
 
   <!-- Экран 6. О данных -->
   <section id="screen-about" class="screen" hidden>
-    <div class="top"><b>О данных</b><span></span></div>
-    <div class="txt">Приложение получает местоположение, только пока открыт экран отметки. Когда приложение свёрнуто или закрыто, оно его не получает.</div>
-    <div class="txt">Сервер сохраняет время отметки, расстояние до офиса и точность. Координаты не сохраняются.</div>
-    <div class="txt">Ваши отметки видят администратор и директор.</div>
-    <div class="item"><div class="h">Администратор</div><div id="about-admin" class="d"></div></div>
+    <div class="h1">О данных</div>
+    <div class="txt"><b class="cap">Когда</b>Приложение получает местоположение, только пока открыт экран отметки. Когда приложение свёрнуто или закрыто, оно его не получает.</div>
+    <div class="txt"><b class="cap">Что сохраняется</b>Сервер сохраняет время отметки, расстояние до офиса и точность. Координаты не сохраняются.</div>
+    <div class="txt"><b class="cap">Кто видит</b>Ваши отметки видят администратор и директор.</div>
+    <div class="txt"><b class="cap">Администратор</b><span id="about-admin"></span></div>
     <div id="about-msg" class="msg err" hidden></div>
-    <button id="logout-btn" class="btn" type="button">Выйти</button>
-    <a class="btn bottom" href="proto.html">Проверка геолокации — прототип этапа 0</a>
+    <button id="logout-btn" class="link plain bottom" type="button">Выйти</button>
   </section>
 
   <nav id="tabs" class="tabs" hidden>
