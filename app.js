@@ -146,6 +146,7 @@
 
   function openLogin(kind, text) {
     showScreen('screen-login');
+    if (!$('phone').value) $('phone').value = '+7 '; // код страны подставлен заранее
     $('password').value = '';
     if (text) showMsg($('login-msg'), kind, text); else hideMsg($('login-msg'));
     $('login-btn').disabled = false;
@@ -163,13 +164,23 @@
     });
   }
 
+  // После подставленного «+7» номер могли набрать целиком: «+7 8705…» или «+7 7705…» — лишняя цифра убирается.
+  function loginPhone(value) {
+    if (!/^[\d\s()+\-]*$/.test(value)) return value;
+    var d = value.replace(/\D/g, '');
+    if (d.length === 12 && d.charAt(0) === '7' && (d.charAt(1) === '8' || d.charAt(1) === '7') && d.charAt(2) === '7') {
+      return '7' + d.slice(2);
+    }
+    return value;
+  }
+
   async function onLogin(e) {
     e.preventDefault();
     var btn = $('login-btn');
     if (btn.disabled) return;
     btn.disabled = true;
     hideMsg($('login-msg'));
-    var res = await call('login', { phone: $('phone').value, password: $('password').value });
+    var res = await call('login', { phone: loginPhone($('phone').value), password: $('password').value });
     btn.disabled = false;
     if (!res) { showMsg($('login-msg'), 'err', networkText()); return; }
     if (!res.ok) {
@@ -185,6 +196,7 @@
 
   function openPassword() {
     showScreen('screen-password');
+    $('password-user').value = $('phone').value; // чтобы телефон сохранил новый пароль к этому номеру
     $('new-password').value = '';
     $('new-password-repeat').value = '';
     hideMsg($('password-msg'));

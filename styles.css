@@ -125,3 +125,6 @@ select.field { appearance: auto; }
 }
 .tabs button i { font-style: normal; font-size: 1.125rem; line-height: 1.1; }
 .tabs button.on { color: var(--text); font-weight: 600; }
+
+/* Поле вне экрана: нужно менеджеру паролей телефона, человеку не показывается. */
+.offscreen { position: absolute; left: -100rem; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
