@@ -556,7 +556,10 @@
     monthDrawn = key;
     renderMonthNav();
     var daysEl = $('month-days');
+    // Самый новый день закреплён вверху вместе с итогами и «Подать заявку»; остальные дни листаются.
+    var lastEl = $('month-last') || daysEl; // страница старой версии: без закрепления
     daysEl.textContent = '';
+    lastEl.textContent = '';
     $('month-empty').hidden = true;
     var lates = data ? data.totals.late_count : 0;
     var opens = data ? data.totals.open_count : 0;
@@ -584,7 +587,7 @@
       var row = dayRow(rows[k]);
       var reqs = byDate[rows[k].work_date] || [];
       for (var m = 0; m < reqs.length; m++) row.appendChild(requestItem(reqs[m]));
-      daysEl.appendChild(row);
+      (k === 0 ? lastEl : daysEl).appendChild(row);
     }
     $('month-empty').hidden = rows.length > 0;
   }

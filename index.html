@@ -11,7 +11,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css">
+<!-- Номер после «?v=» меняется вместе с номером кеша в sw.js: страница, стили и код обновляются вместе -->
+<link rel="stylesheet" href="styles.css?v=14">
 <title>Табель офиса</title>
 </head>
 <body>
@@ -139,14 +140,18 @@
 
   <!-- Экран 5. Мои отметки -->
   <section id="screen-month" class="screen" hidden>
-    <div class="top">
-      <button id="month-prev" class="btn small nav" type="button" aria-label="Предыдущий месяц">‹</button>
-      <b id="month-title"></b>
-      <button id="month-next" class="btn small nav" type="button" aria-label="Следующий месяц">›</button>
+    <!-- Закреплено у верхнего края: месяц, итоги, «Подать заявку», самый новый день -->
+    <div class="pin">
+      <div class="top">
+        <button id="month-prev" class="btn small nav" type="button" aria-label="Предыдущий месяц">‹</button>
+        <b id="month-title"></b>
+        <button id="month-next" class="btn small nav" type="button" aria-label="Следующий месяц">›</button>
+      </div>
+      <div class="tot"><b id="kpi-work"></b><span id="kpi-info"></span></div>
+      <button id="month-fix" class="btn small" type="button">Подать заявку</button>
+      <div id="month-msg" class="msg" hidden></div>
+      <div id="month-last"></div>
     </div>
-    <div class="tot"><b id="kpi-work"></b><span id="kpi-info"></span></div>
-    <button id="month-fix" class="btn small" type="button">Подать заявку</button>
-    <div id="month-msg" class="msg" hidden></div>
     <div id="month-days"></div>
     <div id="month-empty" class="sub" hidden>За этот месяц отметок нет</div>
   </section>
@@ -169,7 +174,7 @@
   </nav>
 
 </main>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
