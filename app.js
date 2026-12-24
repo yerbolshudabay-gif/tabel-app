@@ -527,21 +527,25 @@
   }
 
   function requestItem(r) {
-    var item = el('div', 'item');
-    item.appendChild(el('div', 'h', 'Исправление: ' + dm(r.work_date) + ', ' +
+    // Заявка стоит под своим днём. Раскрыта сразу, если ждёт решения или отклонена; остальные свёрнуты.
+    var item = el('details', 'item');
+    item.open = r.status === 'pending' || r.status === 'rejected';
+    var head = el('summary');
+    head.appendChild(el('div', 'h', 'Исправление: ' + dm(r.work_date) + ', ' +
       (r.mark_type === 'in' ? 'приход' : 'уход') + ' ' + r.mark_time));
-    item.appendChild(el('div', 'd', '«' + r.reason + '»'));
-    var foot = el('div', 'f');
     var st = STATUS[r.status] || [r.status, 'w'];
-    foot.appendChild(el('span', 'tag ' + st[1], st[0]));
+    head.appendChild(el('span', 'tag ' + st[1], st[0]));
+    item.appendChild(head);
+    item.appendChild(el('div', 'd', '«' + r.reason + '»'));
+    if (r.decision_comment) item.appendChild(el('div', 'd', r.decision_comment));
     if (r.status === 'pending') {
+      var foot = el('div', 'f');
       var back = el('button', 'link', 'Отозвать');
       back.type = 'button';
       back.addEventListener('click', function () { onWithdraw(r.id, back); });
       foot.appendChild(back);
+      item.appendChild(foot);
     }
-    item.appendChild(foot);
-    if (r.decision_comment) item.appendChild(el('div', 'd', r.decision_comment));
     return item;
   }
 
@@ -552,9 +556,7 @@
     monthDrawn = key;
     renderMonthNav();
     var daysEl = $('month-days');
-    var reqEl = $('month-requests');
     daysEl.textContent = '';
-    reqEl.textContent = '';
     $('month-empty').hidden = true;
     var lates = data ? data.totals.late_count : 0;
     var opens = data ? data.totals.open_count : 0;
@@ -562,14 +564,29 @@
     $('kpi-info').textContent = data ? lates + ' ' + plural(lates, 'опоздание', 'опоздания', 'опозданий') + ' · ' +
       opens + ' ' + (opens === 1 ? 'не закрыт' : 'не закрыто') : '';
     if (!data) return;
-    var shown = 0;
-    for (var i = 0; i < data.days.length; i++) {
-      if (data.days[i].status === 'dayoff') continue; // выходной без отметок в список не идёт
-      daysEl.appendChild(dayRow(data.days[i]));
-      shown++;
+    var byDate = {}; // заявки по дням
+    for (var j = 0; j < data.requests.length; j++) {
+      var r = data.requests[j];
+      (byDate[r.work_date] = byDate[r.work_date] || []).push(r);
     }
-    for (var j = 0; j < data.requests.length; j++) reqEl.appendChild(requestItem(data.requests[j]));
-    $('month-empty').hidden = shown > 0 || data.requests.length > 0;
+    var rows = [];
+    var seen = {};
+    for (var i = 0; i < data.days.length; i++) {
+      var d = data.days[i];
+      if (d.status === 'dayoff' && !byDate[d.work_date]) continue; // выходной без отметок в список не идёт
+      rows.push(d);
+      seen[d.work_date] = true;
+    }
+    // Заявка на день, которого в списке нет: строка с датой и прочерками.
+    for (var date in byDate) if (!seen[date]) rows.push({ work_date: date });
+    rows.sort(function (a, b) { return a.work_date < b.work_date ? 1 : (a.work_date > b.work_date ? -1 : 0); }); // новые сверху
+    for (var k = 0; k < rows.length; k++) {
+      var row = dayRow(rows[k]);
+      var reqs = byDate[rows[k].work_date] || [];
+      for (var m = 0; m < reqs.length; m++) row.appendChild(requestItem(reqs[m]));
+      daysEl.appendChild(row);
+    }
+    $('month-empty').hidden = rows.length > 0;
   }
 
   // Месяц с сервера — в память; текущий месяц ещё и сохраняется на телефоне.

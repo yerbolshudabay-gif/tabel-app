@@ -103,11 +103,19 @@ select.field { appearance: auto; }
 .day .l span:last-child { text-align: right; }
 .day .n { font-size: 0.8125rem; color: var(--muted); line-height: 1.3; }
 .day .n.w { color: var(--warn); }
-.day .link { margin: -0.875rem -0.5rem -0.875rem auto; }
-.item { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.625rem 0.75rem; font-size: 0.875rem; }
+.day > .link { margin: -0.875rem -0.5rem -0.875rem auto; }
+/* Заявка под своим днём: свёрнутая строка, раскрывается нажатием */
+.item { flex: 0 0 100%; margin-top: 0.5rem; padding-left: 0.75rem; border-left: 2px solid var(--line); font-size: 0.875rem; }
+.item summary {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.25rem;
+  min-height: 2.75rem; cursor: pointer; list-style: none;
+}
+.item summary::-webkit-details-marker { display: none; }
 .item .h { font-weight: 600; }
+.item .h::before { content: '▸ '; color: var(--muted); }
+.item[open] .h::before { content: '▾ '; }
 .item .d { color: var(--muted); font-size: 0.8125rem; margin-top: 0.125rem; overflow-wrap: anywhere; }
-.item .f { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.25rem; }
+.item .f { display: flex; justify-content: flex-end; }
 .tag { display: inline-block; font-size: 0.8125rem; border-radius: 0.5rem; padding: 0.125rem 0.5rem; font-weight: 600; }
 .tag.p { background: var(--warn-bg); color: var(--warn); }
 .tag.a { background: var(--ok-bg); color: var(--ok); }
